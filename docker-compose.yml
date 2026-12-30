@@ -1,0 +1,46 @@
+services:
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
+      E5_DIR: /data/e5
+      DJANGO_DB_PATH: /data/db.sqlite3
+      DJANGO_KEY_PATH: /data/django-key
+    command:
+      - sh
+      - -ec
+      - |
+        if [ ! -s /data/django-key ]; then
+          umask 077
+          python -c "import secrets; print(secrets.token_urlsafe(50))" > /data/django-key
+        fi
+        python manage.py migrate --noinput
+        python manage.py setup_search || echo "E5 unavailable. Using lexical retrieval."
+        exec python manage.py runserver 0.0.0.0:8000 --noreload
+    volumes:
+      - database:/data
+    depends_on:
+      - ollama
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    command: ["pull", "${OLLAMA_MODEL:-qwen2.5:1.5b}"]
+volumes:
+  database:
+  models:

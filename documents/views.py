@@ -1,10 +1,15 @@
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from rest_framework import generics
-from rest_framework.permissions import DjangoModelPermissions
+from rest_framework.permissions import BasePermission, DjangoModelPermissions
+from rest_framework.views import APIView
+from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.response import Response
 
-from .models import Document
-from .serializers import DocumentSerializer
+from .models import Document, Question
+from .serializers import DocumentSerializer, QuestionSerializer, ScopeSerializer
+from .qa import ModelUnavailable, respond
+from .retrieval import search
 
 
 @require_GET
@@ -35,3 +40,48 @@ class DocumentDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [DocumentPermissions]
     queryset = Document.objects.all()
     serializer_class = DocumentSerializer
+
+
+class CanReadDocuments(BasePermission):
+    def has_permission(self, request, view):
+        return request.user.has_perm("documents.view_document")
+
+
+class SearchView(APIView):
+    permission_classes = [CanReadDocuments]
+
+    def get(self, request):
+        query = request.query_params.get("q", "").strip()
+        if not 1 <= len(query) <= 500:
+            raise ValidationError({"q": "Enter 1 to 500 characters."})
+        scope = ScopeSerializer(data=request.query_params)
+        scope.is_valid(raise_exception=True)
+        return Response(search(query, **scope.validated_data))
+
+
+class QuestionListView(generics.ListCreateAPIView):
+    permission_classes = [CanReadDocuments]
+    serializer_class = QuestionSerializer
+
+    def get_queryset(self):
+        return Question.objects.filter(owner=self.request.user)
+
+    def perform_create(self, serializer):
+        try:
+            document_id = serializer.validated_data.pop("document_id", None)
+            result = respond(serializer.validated_data["question"], document_id=document_id)
+        except ModelUnavailable as exc:
+            raise ServiceUnavailable(str(exc)) from exc
+        serializer.save(owner=self.request.user, **result)
+
+
+class QuestionDetailView(generics.RetrieveAPIView):
+    permission_classes = [CanReadDocuments]
+    serializer_class = QuestionSerializer
+
+    def get_queryset(self):
+        return Question.objects.filter(owner=self.request.user)
+
+
+class ServiceUnavailable(APIException):
+    status_code = 503

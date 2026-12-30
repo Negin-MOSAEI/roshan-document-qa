@@ -1,0 +1,8 @@
+.git
+.env*
+*.sqlite3*
+.django-secret-key
+.venv
+__pycache__
+media
+.e5/

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پرسش از اسناد | روشن</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f8;color:#142d40;font:15px/1.95 Tahoma,Arial,sans-serif}
+header{background:#112e40;color:white}
+nav,main{max-width:1120px;margin:auto;padding:20px;display:flex;align-items:center;gap:20px}
+nav strong{font-size:21px;margin-inline-end:auto}nav a{color:#c6ebea}
+a{color:#006e69;text-decoration:none}a:hover{text-decoration:underline}
+main{align-items:start;display:grid;grid-template-columns:minmax(0,1fr) 300px;padding-top:36px}
+section,aside{background:white;border:1px solid #dfe6ea;border-radius:16px;padding:26px;margin-bottom:20px;overflow-wrap:anywhere}
+h1,h2,p{margin:0 0 14px}h1{font-size:23px}h2{font-size:17px}
+input,textarea,select,button{font:inherit;border:1px solid #bdcdd5;border-radius:9px;padding:9px 13px;background:white;color:inherit;max-width:100%}
+textarea,input{width:100%;display:block;resize:vertical}
+textarea{margin:12px 0 16px}select{max-width:70%}
+button{color:white;background:#00736c;cursor:pointer;border:none;padding-inline:20px}
+button:disabled{opacity:.65;cursor:wait}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+small,summary,label{color:#526a78}summary{cursor:pointer}
+blockquote{margin:12px 0;padding:12px 16px;background:#edf8f5;border-inline-start:4px solid #07877b;white-space:pre-wrap}
+.record,article{display:block;border-top:1px solid #e1eaee;margin-top:14px;padding-top:14px}
+.record[aria-current]{font-weight:bold;color:#102f47}
+.answer{font-size:21px;color:#006e69;font-weight:bold}
+.text,.answer{white-space:pre-wrap}
+.errorlist{color:#a72529}
+aside form{display:flex;gap:6px}aside button{padding:7px 10px}
+@media(max-width:780px){main{grid-template-columns:1fr;padding:12px}nav{gap:12px;flex-wrap:wrap;font-size:13px}section,aside{padding:16px}nav strong{font-size:17px}}
+</style>
+<header><nav><strong>روشن ‌ / ‌ پرسش از اسناد</strong>
+{% if perms.documents.add_document %}<a href="{% url 'admin:documents_document_add' %}">افزودن سند</a>{% endif %}
+<a href="{% url 'admin:index' %}">پنل مدیریت</a></nav></header>
+<main><div>
+{% if current %}
+<section><div class="row"><small>پرسش شماره {{ current.pk }}</small><a href="{% url 'workspace' %}">پرسش تازه</a></div>
+<h1 dir="auto">{{ current.question }}</h1>
+<p class="answer" dir="auto">{{ current.answer }}</p>
+{% if current.model_name %}<small>مدل ‌ <bdi>{{ current.model_name }}</bdi></small>{% endif %}
+{% for source in current.sources %}
+<article><strong><bdi>{{ source.title }}</bdi></strong> ‌ <small>سند {{ source.document_id }} · بخش {{ source.chunk }}</small>
+{% if source.quote %}<blockquote dir="auto">{{ source.quote }}</blockquote>{% endif %}
+<details><summary>متن کامل بخش در زمان پاسخ</summary><p class="text" dir="auto">{{ source.text }}</p></details></article>
+{% empty %}<p>برای این پاسخ منبعی ثبت نشده است.</p>{% endfor %}
+</section>
+{% endif %}
+<section><h2>از سند چه می‌خواهی بدانی؟</h2>
+<form method="post" action="{% url 'workspace' %}" id="ask">{% csrf_token %}
+{{ form.non_field_errors }}
+<div class="row"><label for="id_document">محدوده جست‌وجو</label>{{ form.document }}</div>{{ form.document.errors }}
+<label for="id_question">پرسش</label>{{ form.question }}{{ form.question.errors }}
+<div class="row"><small role="status" id="status">حداکثر ۵۰۰ نویسه</small><button>دریافت پاسخ</button></div>
+</form></section></div>
+<aside><h2>پرسش‌های من</h2>
+<form method="get"><input name="q" value="{{ term }}" aria-label="جست‌وجو در سوابق" placeholder="جست‌وجو در سوابق" maxlength="100"><button>بگرد</button></form>
+{% for item in page %}<a class="record" href="{% url 'answer' item.pk %}" {% if current.pk == item.pk %}aria-current="page"{% endif %}><bdi>{{ item.question|truncatechars:72 }}</bdi></a>
+{% empty %}<p>{% if term %}نتیجه‌ای پیدا نشد.{% else %}اولین پرسشت اینجا ذخیره می‌شود.{% endif %}</p>{% endfor %}
+<div class="row">{% if page.has_previous %}<a href="?q={{ term|urlencode }}&amp;page={{ page.previous_page_number }}">جدیدتر</a>{% endif %}
+{% if page.has_next %}<a href="?q={{ term|urlencode }}&amp;page={{ page.next_page_number }}">قدیمی‌تر</a>{% endif %}</div></aside></main>
+<script>
+const ask=document.getElementById('ask');
+ask.addEventListener('submit',()=>{
+ ask.querySelector('button').disabled=true;
+ document.getElementById('status').textContent='در حال بررسی اسناد و ساخت پاسخ…';
+});
+window.addEventListener('pageshow',()=>{ask.querySelector('button').disabled=false; document.getElementById('status').textContent='حداکثر ۵۰۰ نویسه'});
+</script></html>
