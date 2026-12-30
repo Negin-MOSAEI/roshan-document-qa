@@ -1,5 +1,6 @@
 import os
 
+from documents.qa import ollama_client_options
 from django.core.management.base import BaseCommand, CommandError
 
 
@@ -15,7 +16,7 @@ class Command(BaseCommand):
             temperature=0,
             num_ctx=2048,
             num_predict=64,
-            client_kwargs={"timeout": 120, "trust_env": False},
+            client_kwargs=ollama_client_options(),
         )
         try:
             answer = llm.invoke([

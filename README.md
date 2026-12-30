@@ -101,3 +101,16 @@ HTML snapshots of real Django responses from an isolated sample database.
 They contain no credentials. Inputs are disabled for offline review.
 
 [Admin screenshot](previews/admin.png) shows an actual saved answer with its source. The account header has been cropped for privacy.
+
+For direct numeric lookups, a matching table label narrows validation to
+the best matching row(s). A number from a different row may otherwise appear
+valid. Labels are matched by word overlap, so paraphrases may fall back to
+whole-excerpt checks. Multi-row comparisons and arithmetic remain limited.
+If E5 initialization fails, a warning is logged and lexical search continues.
+Run setup_search and restart the web process to restore semantic retrieval.
+
+### Slow Ollama responses
+Compose allows 300 seconds of read inactivity for CPU inference (native default
+90 seconds). Connection timeout is 5 seconds. Override with OLLAMA_READ_TIMEOUT
+in seconds before starting Compose. On a 503, check the exception class and
+elapsed time printed by the test run and inspect docker compose logs --tail=50 ollama.

@@ -1,4 +1,5 @@
 """Small-corpus retrieval: BM25, character trigrams and multilingual E5, fused by rank."""
+import logging
 import math
 import os
 import re
@@ -80,12 +81,16 @@ def search(query, limit=4, *, mode='hybrid', document_id=None):
     if mode == "bm25":
         rankings = [lexical]
     if mode == "hybrid" and semantic.available():
-        similarities = semantic.rank(query, rows)
-        # Reject weak purely semantic matches; calibrate on the target corpus.
-        floor = float(os.getenv("E5_MIN_SCORE", "0.79"))
-        cutoff = max(floor, max(similarities.values()) - 0.035)
-        dense = {i: score for i, score in similarities.items() if score >= cutoff}
-        rankings.append(dense)
+        try:
+            similarities = semantic.rank(query, rows)
+        except semantic.EncoderUnavailable:
+            logging.getLogger(__name__).warning("E5 failed to load. Using lexical search.")
+        else:
+            # Reject weak purely semantic matches; calibrate on the target corpus.
+            floor = float(os.getenv("E5_MIN_SCORE", "0.79"))
+            cutoff = max(floor, max(similarities.values()) - 0.035)
+            dense = {i: score for i, score in similarities.items() if score >= cutoff}
+            rankings.append(dense)
     for ranking in rankings:
         for rank, i in enumerate(sorted(ranking, key=ranking.get, reverse=True)[:30], 1):
             scores[i] += 1 / (60 + rank)

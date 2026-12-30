@@ -1,4 +1,8 @@
 import json
+import logging
+import time
+
+import httpx
 import os
 import re
 
@@ -26,28 +30,67 @@ def quantities(text):
     return {re.sub(r"\s+", "", m.group()).rstrip("s") for m in UNIT.finditer(normalized)}
 
 
+MONEY = set("حقوق دستمزد مزد هزینه قیمت مبلغ پاداش salary wage cost price fee".split())
+CURRENCY = set("تومان ریال دلار یورو toman rial usd eur dollars".split())
+
+
+def matching_rows(question, lines):
+    """For direct lookups, prefer the most specific matching DOCX row labels."""
+    terms = set(tokens(question))
+    matches = []
+    for line in lines:
+        label, separator, value = line.partition("|")
+        if separator and value.strip():
+            score = len(terms.intersection(tokens(label)))
+            if score:
+                matches.append((score, line))
+    best = max((score for score, _ in matches), default=0)
+    return [line for score, line in matches if score == best]
+
+
 def citation(source, question, answer):
     """Select a verbatim line. Retain the full snapshot for audit."""
     lines = [line for line in source["text"].splitlines() if line.strip()]
     if not lines:
         return source
     terms = set(tokens(question)) | set(tokens(answer))
+    digits = numbers(answer)
+    units = quantities(answer)
+
     def score(line):
-        return (len(numbers(answer) & numbers(line)), len(terms.intersection(tokens(line))))
-    return dict(source, quote=max(lines, key=score))
+        return (len(units & quantities(line)), len(digits & numbers(line)),
+                len(terms.intersection(tokens(line))))
+
+    candidates = matching_rows(question, lines) if digits else []
+    return dict(source, quote=max(candidates or lines, key=score))
 
 
 def supported_quantity(question, answer, evidence):
-    if not numbers(answer).issubset(numbers(evidence)):
+    digits = numbers(answer)
+    lines = evidence.splitlines()
+    rows = matching_rows(question, lines) if digits else []
+    relevant = "\n".join(rows) if rows else evidence
+    if not digits.issubset(numbers(relevant)):
         return False
-    if not quantities(answer).issubset(quantities(evidence)):
+    if not quantities(answer).issubset(quantities(relevant)):
         return False
-    # A time allowance is not evidence for a monetary amount.
-    money = set("حقوق دستمزد مزد هزینه قیمت مبلغ پاداش salary wage cost price fee".split())
-    currency = set("تومان ریال دلار یورو toman rial usd eur dollars".split())
-    if set(tokens(question)) & money and not set(tokens(evidence)) & (money | currency):
-        return False
+    if set(tokens(question)) & MONEY:
+        if not set(tokens(relevant)) & (MONEY | CURRENCY):
+            return False
+        # A monetary amount must be supported on the same line as the number.
+        if digits and re.search(r"\b(چقدر|مبلغ|قیمت|much|price)\b", question.casefold()):
+            amounts = set()
+            for line in rows or lines:
+                if set(tokens(line)) & (MONEY | CURRENCY):
+                    amounts.update(numbers(line))
+            if not digits.issubset(amounts):
+                return False
     return True
+
+
+def ollama_client_options():
+    read_timeout = float(os.getenv("OLLAMA_READ_TIMEOUT", "90"))
+    return {"timeout": httpx.Timeout(read_timeout, connect=5.0), "trust_env": False}
 
 
 def generate(question, passages, model):
@@ -75,7 +118,7 @@ def generate(question, passages, model):
     llm = ChatOllama(
         base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
         model=model, format=schema, temperature=0, num_ctx=4096, num_predict=350,
-        client_kwargs={"timeout": 90, "trust_env": False},
+        client_kwargs=ollama_client_options(),
     )
     context = {i: p["text"] for i, p in enumerate(passages, 1)}
     result = (prompt | llm).invoke({
@@ -89,6 +132,7 @@ def respond(question, *, document_id=None):
     if not passages:
         return dict(answer=UNKNOWN, sources=[], model_name="")
     model = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
+    started = time.monotonic()
     try:
         data = generate(question, passages, model)
         ids = data["sources"]
@@ -100,7 +144,20 @@ def respond(question, *, document_id=None):
         if ids and not answer:
             raise ValueError
     except Exception as exc:
-        raise ModelUnavailable("Model unavailable or invalid response. Check Ollama and retry.") from exc
+        logging.getLogger(__name__).warning(
+            "Ollama request failed: %s after %.1fs (model=%s, status=%s)",
+            type(exc).__name__, time.monotonic() - started, model,
+            getattr(exc, "status_code", None),
+        )
+        if isinstance(exc, httpx.TimeoutException):
+            message = "Model request timed out. Check Ollama resources and retry."
+        elif isinstance(exc, httpx.ConnectError):
+            message = "Could not connect to Ollama."
+        elif isinstance(exc, (ValueError, KeyError, TypeError)):
+            message = "Invalid model response."
+        else:
+            message = "Model unavailable. Check Ollama and retry."
+        raise ModelUnavailable(message) from exc
     sources = [citation(passages[i - 1], question, answer) for i in dict.fromkeys(ids)]
     evidence = "\n".join(p["text"] for p in sources)
     # A conservative guard for direct fact lookup, not arithmetic questions.

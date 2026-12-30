@@ -34,10 +34,18 @@ def encoder():
     return tokenizer, session
 
 
+class EncoderUnavailable(RuntimeError):
+    """The optional tokenizer or model could not be loaded."""
+
+
 def embed(texts):
     import numpy as np
 
-    tokenizer, session = encoder()
+    try:
+        tokenizer, session = encoder()
+    except Exception as exc:
+        # Tokenizers raises a plain Exception for invalid JSON.
+        raise EncoderUnavailable("Cannot load E5. Run setup_search.") from exc
     items = tokenizer.encode_batch(texts)
     mask = np.array([item.attention_mask for item in items], dtype=np.int64)
     inputs = {

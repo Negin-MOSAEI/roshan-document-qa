@@ -205,3 +205,66 @@ class ScopeTests(APITestCase):
         self.assertFalse(supported_quantity("مدت", "۳۷ ساعت", "۳۷ روز و ۲ ساعت"))
         self.assertFalse(supported_quantity("نرخ", "۵ درصد", "۲٫۵٪"))
         self.assertTrue(supported_quantity("نرخ", "2.5%", "۲٫۵ درصد"))
+
+
+class TableEvidenceTests(APITestCase):
+    table = "مرخصی سالانه | ۳۷ روز\nمرخصی ساعتی | ۴ ساعت\nدورکاری | ۲ روز در هفته\nحقوق | توافقی"
+
+    def test_unrelated_row(self):
+        from .qa import supported_quantity
+        self.assertFalse(supported_quantity("مرخصی سالانه چند روز است؟", "۲ روز", self.table))
+        self.assertFalse(supported_quantity("مرخصی سالانه چند روز است؟", "۴ ساعت", self.table))
+        self.assertTrue(supported_quantity("مرخصی سالانه چند روز است؟", "37 روز", self.table))
+
+    def test_money_in_another_line(self):
+        from .qa import supported_quantity
+        for evidence in (self.table, "دستمزد توافقی است.\nمرخصی ۳۷ روز"):
+            self.assertFalse(supported_quantity("حقوق ماهانه چقدر است؟", "۳۷ روز", evidence))
+
+    def test_paraphrase_and_repeated_numbers(self):
+        from .qa import supported_quantity, citation
+        q = "در هفته چند روز می‌توان از خانه کار کرد؟"
+        self.assertTrue(supported_quantity(q, "2 روز در هفته", self.table))
+        source = {"text": "آموزش | ۲ ساعت\n" + self.table}
+        self.assertEqual(citation(source, q, "۲ روز")["quote"], "دورکاری | ۲ روز در هفته")
+
+    @patch("documents.qa.generate", return_value={"answer": "۲ روز", "sources": [1]})
+    @patch("documents.semantic.available", return_value=False)
+    def test_wrong_answer_is_not_published(self, available, generate):
+        from .qa import respond
+        Document.objects.create(title="نمونه", content=self.table)
+        result = respond("مرخصی سالانه چند روز است؟")
+        self.assertEqual(result["answer"], UNKNOWN)
+        self.assertEqual(result["sources"], [])
+
+
+class RetrievalFallbackTests(APITestCase):
+    @patch("documents.semantic.available", return_value=True)
+    @patch("documents.semantic.encoder", side_effect=ValueError("broken model"))
+    def test_bad_encoder_keeps_lexical_results(self, encoder, available):
+        from .retrieval import search
+        doc = Document.objects.create(title="مرخصی", content="مرخصی سالانه")
+        with self.assertLogs("documents.retrieval", level="WARNING"):
+            hits = search("مرخصی")
+        self.assertEqual([row["document_id"] for row in hits], [doc.pk])
+
+
+class ModelFailureTests(APITestCase):
+    def test_timeout_configuration(self):
+        from documents.qa import ollama_client_options
+        with patch.dict("os.environ", OLLAMA_READ_TIMEOUT="300"):
+            timeout = ollama_client_options()["timeout"]
+            self.assertEqual(timeout.read, 300)
+            self.assertEqual(timeout.connect, 5)
+
+    @patch("documents.qa.search", return_value=[{"text": "private excerpt"}])
+    @patch("documents.qa.generate")
+    def test_timeout_diagnostics(self, generate, search):
+        import httpx
+        from documents.qa import ModelUnavailable, respond
+        generate.side_effect = httpx.ReadTimeout("private excerpt")
+        with self.assertLogs("documents.qa", level="WARNING") as log:
+            with self.assertRaisesRegex(ModelUnavailable, "timed out"):
+                respond("private question")
+        self.assertIn("ReadTimeout", log.output[0])
+        self.assertNotIn("private", log.output[0])
