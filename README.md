@@ -138,3 +138,17 @@ metrics and the shared document count.
 Admin and REST document forms compare NFC-normalized text with collapsed
 whitespace, including DOCX extracts. Existing copies are retained. The check
 scans the corpus and does not guarantee uniqueness across simultaneous writes.
+
+### Local verification notes
+
+The Compose web health check confirms Django is responding. For end-to-end
+verification run `sh check-docker.sh`. This checks the login page, CSS and font,
+database migrations, E5, and real model answers. It reuses an installed Ollama
+model. Run `docker compose run --rm pull` to refresh it explicitly.
+Compose uses its own session and CSRF cookies, so sign in again after upgrading.
+The local and Docker databases remain separate. Use the same model tag for
+setup and verification. Existing named volumes are preserved.
+
+For numeric Persian table questions, the validator checks the modifiers before
+«چند» or «چقدر» against the matching row. This avoids treating annual leave as
+sick leave in the sample. It is conservative and may reject synonyms.

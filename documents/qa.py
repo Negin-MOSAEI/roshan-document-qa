@@ -67,10 +67,26 @@ def citation(source, question, answer):
     return dict(source, quote=max(candidates or lines, key=score))
 
 
+def supported_subject(question, rows):
+    """Check qualifiers between a matched row subject and a Persian quantity question."""
+    marker = re.search(r"\b(?:چند|چقدر)\b", question)
+    if not marker:
+        return True
+    requested = tokens(question[:marker.start()])
+    for row in rows:
+        label = set(tokens(row.partition("|")[0]))
+        subject = next((i for i, word in enumerate(requested) if word in label), None)
+        if subject is None or set(requested[subject:]).issubset(tokens(row)):
+            return True
+    return False
+
+
 def supported_quantity(question, answer, evidence):
     digits = numbers(answer)
     lines = evidence.splitlines()
     rows = matching_rows(question, lines) if digits else []
+    if rows and not supported_subject(question, rows):
+        return False
     relevant = "\n".join(rows) if rows else evidence
     if not digits.issubset(numbers(relevant)):
         return False

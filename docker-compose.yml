@@ -7,24 +7,19 @@ services:
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
       OLLAMA_READ_TIMEOUT: ${OLLAMA_READ_TIMEOUT:-300}
-      E5_DIR: /data/e5
-      DJANGO_DB_PATH: /data/db.sqlite3
-      DJANGO_KEY_PATH: /data/django-key
-    command:
-      - sh
-      - -ec
-      - |
-        if [ ! -s /data/django-key ]; then
-          umask 077
-          python -c "import secrets; print(secrets.token_urlsafe(50))" > /data/django-key
-        fi
-        python manage.py migrate --noinput
-        python manage.py setup_search || echo "E5 unavailable. Using lexical retrieval."
-        exec python manage.py runserver 0.0.0.0:8000 --noreload
+      SESSION_COOKIE_NAME: roshan_docker_session
+      CSRF_COOKIE_NAME: roshan_docker_csrf
     volumes:
       - database:/data
     depends_on:
-      - ollama
+      ollama:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health/', timeout=4)"]
+      interval: 10s
+      timeout: 6s
+      start_period: 120s
+      retries: 6
   ollama:
     image: ollama/ollama:latest
     volumes:

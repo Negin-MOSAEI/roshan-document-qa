@@ -27,6 +27,9 @@ if not SECRET_KEY:
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
+# Ports on localhost share browser cookies. Keep Compose sessions separate.
+SESSION_COOKIE_NAME = os.getenv("SESSION_COOKIE_NAME", "sessionid")
+CSRF_COOKIE_NAME = os.getenv("CSRF_COOKIE_NAME", "csrftoken")
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 

@@ -6,4 +6,5 @@ RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home app 
 COPY . .
 USER app
 EXPOSE 8000
-CMD ["sh", "-ec", "python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000 --noreload"]
+ENV DJANGO_KEY_PATH=/data/django-key DJANGO_DB_PATH=/data/db.sqlite3 E5_DIR=/data/e5
+CMD ["sh", "docker-start.sh"]

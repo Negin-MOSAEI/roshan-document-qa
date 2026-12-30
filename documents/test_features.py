@@ -68,3 +68,21 @@ class FeatureTests(APITestCase):
         result = self.client.post("/admin/documents/document/add/", {"title": "again", "file": upload()})
         self.assertContains(result, "قبلاً")
         self.assertEqual(Document.objects.count(), 1)
+
+    def test_snapshot_after_source_deletion(self):
+        doc = Document.objects.create(title="sample", content="original")
+        self.obj.sources = [dict(document_id=doc.pk, title="sample", text=doc.content, chunk=1)]
+        self.obj.save()
+        doc.delete()
+        self.assertContains(self.client.get(f"/answers/{self.obj.pk}/"), "original")
+
+    def test_vote_requires_csrf_for_browser_sessions(self):
+        from django.test import Client
+        from django.conf import settings
+        browser = Client(enforce_csrf_checks=True)
+        browser.force_login(self.user)
+        browser.get(f"/answers/{self.obj.pk}/")
+        self.assertEqual(browser.post(self.url, {"rating": "down"}).status_code, 403)
+        token = browser.cookies[settings.CSRF_COOKIE_NAME].value
+        response = browser.post(self.url, {"rating": "down", "csrfmiddlewaretoken": token})
+        self.assertEqual(response.status_code, 200)

@@ -288,3 +288,29 @@ class LatencyTests(APITestCase):
             data = generate("مدت", [{"text": text}], "test-cache")
             self.assertEqual(data["answer"], text)
         self.assertEqual(invoke.call_count, 2)
+
+
+class SubjectTests(APITestCase):
+    def test_missing_qualifier(self):
+        from .qa import supported_quantity
+        table = "مرخصی سالانه | ۳۷ روز\nدورکاری | ۲ روز در هفته"
+        self.assertFalse(supported_quantity("مرخصی استعلاجی چند روز است؟", "37 روز", table))
+        self.assertTrue(supported_quantity("مرخصی سالانه چند روز است؟", "37 روز", table))
+        self.assertTrue(supported_quantity("مرخصی چند روز است؟", "37 روز", table))
+
+    def test_correct_qualified_row(self):
+        from .qa import supported_quantity
+        table = "مرخصی سالانه | ۳۷ روز\nمرخصی استعلاجی | ۷ روز"
+        question = "مرخصی استعلاجی چند روز است؟"
+        self.assertTrue(supported_quantity(question, "۷ روز", table))
+        self.assertFalse(supported_quantity(question, "۳۷ روز", table))
+
+    @patch("documents.semantic.available", return_value=False)
+    def test_late_chunk_and_document_scope(self, _):
+        from .retrieval import search
+        doc = Document.objects.create(title="پشتیبانی", content="گزارش روزانه. " * 350 + "کد پیگیری ۸۴۶۳")
+        Document.objects.create(title="دیگر", content="کد پیگیری ۸۴۶۳")
+        hits = search("کد پیگیری 8463", document_id=doc.pk)
+        self.assertEqual(hits[0]["document_id"], doc.pk)
+        self.assertGreater(hits[0]["chunk"], 1)
+        self.assertIn("۸۴۶۳", hits[0]["text"])
