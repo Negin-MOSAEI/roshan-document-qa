@@ -1,68 +1,117 @@
+{% load static answer_ui %}
 <!doctype html>
 <html lang="fa" dir="rtl">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>پرسش از اسناد | روشن</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f4f6f8;color:#142d40;font:15px/1.95 Tahoma,Arial,sans-serif}
-header{background:#112e40;color:white}
-nav,main{max-width:1120px;margin:auto;padding:20px;display:flex;align-items:center;gap:20px}
-nav strong{font-size:21px;margin-inline-end:auto}nav a{color:#c6ebea}
-a{color:#006e69;text-decoration:none}a:hover{text-decoration:underline}
-main{align-items:start;display:grid;grid-template-columns:minmax(0,1fr) 300px;padding-top:36px}
-section,aside{background:white;border:1px solid #dfe6ea;border-radius:16px;padding:26px;margin-bottom:20px;overflow-wrap:anywhere}
-h1,h2,p{margin:0 0 14px}h1{font-size:23px}h2{font-size:17px}
-input,textarea,select,button{font:inherit;border:1px solid #bdcdd5;border-radius:9px;padding:9px 13px;background:white;color:inherit;max-width:100%}
-textarea,input{width:100%;display:block;resize:vertical}
-textarea{margin:12px 0 16px}select{max-width:70%}
-button{color:white;background:#00736c;cursor:pointer;border:none;padding-inline:20px}
-button:disabled{opacity:.65;cursor:wait}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-small,summary,label{color:#526a78}summary{cursor:pointer}
-blockquote{margin:12px 0;padding:12px 16px;background:#edf8f5;border-inline-start:4px solid #07877b;white-space:pre-wrap}
-.record,article{display:block;border-top:1px solid #e1eaee;margin-top:14px;padding-top:14px}
-.record[aria-current]{font-weight:bold;color:#102f47}
-.answer{font-size:21px;color:#006e69;font-weight:bold}
-.text,.answer{white-space:pre-wrap}
-.errorlist{color:#a72529}
-aside form{display:flex;gap:6px}aside button{padding:7px 10px}
-@media(max-width:780px){main{grid-template-columns:1fr;padding:12px}nav{gap:12px;flex-wrap:wrap;font-size:13px}section,aside{padding:16px}nav strong{font-size:17px}}
-</style>
-<header><nav><strong>روشن ‌ / ‌ پرسش از اسناد</strong>
-{% if perms.documents.add_document %}<a href="{% url 'admin:documents_document_add' %}">افزودن سند</a>{% endif %}
-<a href="{% url 'admin:index' %}">پنل مدیریت</a></nav></header>
-<main><div>
+<link rel="stylesheet" href="{% static 'documents/workspace.css' %}">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+<symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-1 10 2 5-3 10-2v14q-5-1-10 2-5-3-10-2zM12 7v14"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16q0 2 2 2h12q2 0 2-2V8zM14 2v6h6M8 12h8M8 16h5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M5 3h14q3 0 3 3v10q0 3-3 3H9l-6 3V6q0-3 2-3zM8 9h9M8 13h5"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></symbol>
+</svg>
+<aside>
+<a class="brand" href="{% url 'workspace' %}"><span><svg><use href="#book"/></svg></span>روشن</a>
+<a class="new" href="{% url 'workspace' %}"><svg><use href="#plus"/></svg>پرسش جدید</a>
+<details id="history" open>
+<summary>تاریخچه پرسش‌ها</summary>
+<form method="get" class="search">
+<input name="q" value="{{ term }}" aria-label="جست‌وجو در سوابق" placeholder="جست‌وجو در تاریخچه" maxlength="100">
+<button aria-label="جست‌وجو"><svg><use href="#find"/></svg></button>
+</form>
+{% for item in page %}
+<a class="record" href="{% url 'answer' item.pk %}" {% if current.pk == item.pk %}aria-current="page"{% endif %}>
+<svg><use href="#chat"/></svg><bdi>{{ item.question|truncatechars:72 }}</bdi></a>
+{% empty %}<p class="muted">{% if term %}نتیجه‌ای پیدا نشد.{% else %}پرسش‌های قبلی اینجا نمایش داده می‌شوند.{% endif %}</p>{% endfor %}
+<div class="row pages">{% if page.has_previous %}<a href="?q={{ term|urlencode }}&amp;page={{ page.previous_page_number }}">جدیدتر</a>{% endif %}
+{% if term %}<a href="?">پاک کردن جست‌وجو</a>{% endif %}
+{% if page.has_next %}<a href="?q={{ term|urlencode }}&amp;page={{ page.next_page_number }}">قدیمی‌تر</a>{% endif %}</div>
+</details>
+<a class="admin" href="{% url 'admin:index' %}">پنل مدیریت <svg><use href="#arrow"/></svg></a>
+</aside>
+<main>
+<header class="row"><strong>پرسش از اسناد</strong>
+{% if perms.documents.add_document %}<a class="upload" href="{% url 'admin:documents_document_add' %}"><svg><use href="#plus"/></svg>افزودن سند</a>{% endif %}</header>
+<div class="center">
+<div class="content">
 {% if current %}
-<section><div class="row"><small>پرسش شماره {{ current.pk }}</small><a href="{% url 'workspace' %}">پرسش تازه</a></div>
-<h1 dir="auto">{{ current.question }}</h1>
-<p class="answer" dir="auto">{{ current.answer }}</p>
-{% if current.model_name %}<small>مدل ‌ <bdi>{{ current.model_name }}</bdi></small>{% endif %}
+<section class="result">
+<small>پرسش شما</small><h1 dir="auto">{{ current.question }}</h1>
+<div class="response"><div class="row"><strong>پاسخ</strong>
+{% if current.model_name %}<small dir="ltr">{{ current.model_name }}</small>{% endif %}</div>
+<p class="answer" id="answer-text" dir="auto">{{ current.answer }}</p>
+<div class="row tools">
+<form method="post" action="{% url 'question-rating' current.pk %}">{% csrf_token %}
+<input type="hidden" name="return_to" value="workspace">
+<button name="rating" value="{% if current.rating == 'up' %}clear{% else %}up{% endif %}" aria-pressed="{% if current.rating == 'up' %}true{% else %}false{% endif %}">👍 مفید</button>
+<button name="rating" value="{% if current.rating == 'down' %}clear{% else %}down{% endif %}" aria-pressed="{% if current.rating == 'down' %}true{% else %}false{% endif %}">👎 مفید نبود</button>
+</form>
+<button type="button" id="copy-answer">کپی پاسخ</button>
+{% if current.response_ms != None %}<small>زمان پاسخ ‌ {{ current.response_ms|seconds }}</small>{% endif %}
+</div>
+<small role="status" id="copy-status"></small>
 {% for source in current.sources %}
-<article><strong><bdi>{{ source.title }}</bdi></strong> ‌ <small>سند {{ source.document_id }} · بخش {{ source.chunk }}</small>
+<article><div class="source"><svg><use href="#doc"/></svg><strong><bdi>{{ source.title }}</bdi></strong><small>بخش {{ source.chunk }}</small></div>
 {% if source.quote %}<blockquote dir="auto">{{ source.quote }}</blockquote>{% endif %}
-<details><summary>متن کامل بخش در زمان پاسخ</summary><p class="text" dir="auto">{{ source.text }}</p></details></article>
-{% empty %}<p>برای این پاسخ منبعی ثبت نشده است.</p>{% endfor %}
-</section>
+<details><summary>متن کامل بخش در زمان پاسخ</summary><p class="text" dir="auto">{{ source|highlighted_source }}</p></details></article>
+{% empty %}<small>سند دیگری انتخاب کنید یا پرسش را دقیق‌تر بنویسید.</small>{% endfor %}
+</div></section>
+{% else %}
+<div class="intro">
+<svg class="art" viewBox="0 0 180 106" aria-hidden="true">
+<circle cx="90" cy="47" r="38" fill="#e1eaff"/><circle cx="90" cy="43" r="22" fill="#ffbf59"/>
+<path d="M24 50Q56 43 90 66Q124 43 156 50L148 93Q120 85 90 99Q60 85 32 93Z" fill="#2346be"/>
+<path d="M34 38Q69 37 90 61Q111 37 146 38L141 85Q111 79 90 97Q69 79 39 85Z" fill="#91b1ff"/>
+<path d="M45 29Q73 31 90 57Q107 31 135 29L132 78Q108 78 90 96Q72 78 48 78Z" fill="white" stroke="#3965db" stroke-width="2"/>
+<path d="M90 57V95M56 47Q73 51 81 62M56 58Q72 62 81 72M124 47Q107 51 99 62M124 58Q108 62 99 72" fill="none" stroke="#88a9fa" stroke-width="2.5" stroke-linecap="round"/>
+<path d="m28 12 3 9 9 3-9 3-3 9-3-9-9-3 9-3zM151 6l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#4673ea"/></svg>
+<h1>از اسنادت چه می‌خواهی بدانی؟</h1>
+<p>پرسشت را بنویس تا پاسخ و بخش مرتبط سند را کنار هم ببینی.</p>
+</div>
 {% endif %}
-<section><h2>از سند چه می‌خواهی بدانی؟</h2>
 <form method="post" action="{% url 'workspace' %}" id="ask">{% csrf_token %}
 {{ form.non_field_errors }}
-<div class="row"><label for="id_document">محدوده جست‌وجو</label>{{ form.document }}</div>{{ form.document.errors }}
-<label for="id_question">پرسش</label>{{ form.question }}{{ form.question.errors }}
-<div class="row"><small role="status" id="status">حداکثر ۵۰۰ نویسه</small><button>دریافت پاسخ</button></div>
-</form></section></div>
-<aside><h2>پرسش‌های من</h2>
-<form method="get"><input name="q" value="{{ term }}" aria-label="جست‌وجو در سوابق" placeholder="جست‌وجو در سوابق" maxlength="100"><button>بگرد</button></form>
-{% for item in page %}<a class="record" href="{% url 'answer' item.pk %}" {% if current.pk == item.pk %}aria-current="page"{% endif %}><bdi>{{ item.question|truncatechars:72 }}</bdi></a>
-{% empty %}<p>{% if term %}نتیجه‌ای پیدا نشد.{% else %}اولین پرسشت اینجا ذخیره می‌شود.{% endif %}</p>{% endfor %}
-<div class="row">{% if page.has_previous %}<a href="?q={{ term|urlencode }}&amp;page={{ page.previous_page_number }}">جدیدتر</a>{% endif %}
-{% if page.has_next %}<a href="?q={{ term|urlencode }}&amp;page={{ page.next_page_number }}">قدیمی‌تر</a>{% endif %}</div></aside></main>
+<label class="sr" for="id_question">پرسش</label>{{ form.question }}{{ form.question.errors }}
+<div class="row actions"><label class="picker" for="id_document"><svg><use href="#doc"/></svg><span class="sr">انتخاب سند</span>{{ form.document }}</label>
+<button class="submit">دریافت پاسخ <svg><use href="#arrow"/></svg></button></div>{{ form.document.errors }}
+</form>
+<p role="status" id="status"></p>
+{% if not current and not term %}
+<div class="examples"><small>نمونه پرسش</small>
+<button>مرخصی سالانه چند روز است؟</button><button>ساعت کاری شرکت چه زمانی است؟</button></div>
+{% endif %}
+</div></div></main>
 <script>
-const ask=document.getElementById('ask');
-ask.addEventListener('submit',()=>{
- ask.querySelector('button').disabled=true;
- document.getElementById('status').textContent='در حال بررسی اسناد و ساخت پاسخ…';
+const copyButton=document.getElementById('copy-answer');
+if(copyButton) copyButton.addEventListener('click',async ()=>{
+  const answer=document.getElementById('answer-text');
+  const message=document.getElementById('copy-status');
+  try{
+    await navigator.clipboard.writeText(answer.textContent);
+    message.textContent='پاسخ کپی شد.';
+  }catch{
+    window.getSelection().selectAllChildren(answer);
+    message.textContent='متن انتخاب شد. از گزینه کپی مرورگر استفاده کن.';
+  }
 });
-window.addEventListener('pageshow',()=>{ask.querySelector('button').disabled=false; document.getElementById('status').textContent='حداکثر ۵۰۰ نویسه'});
-</script></html>
+const ask=document.getElementById('ask'), field=ask.querySelector('textarea');
+const historyPanel=document.getElementById('history');
+if(matchMedia('(max-width:760px)').matches && !location.search) historyPanel.open=false;
+document.querySelectorAll('.examples button').forEach(button=>button.onclick=()=>{
+  field.value=button.textContent;
+  field.focus();
+});
+function busy(value){
+  ask.querySelector('button').disabled=value;
+  document.getElementById('status').textContent=value?'در حال بررسی اسناد… ممکن است چند دقیقه طول بکشد.':'';
+}
+ask.addEventListener('submit',()=>busy(true));
+window.addEventListener('pageshow',()=>busy(false));
+</script>
+</body></html>

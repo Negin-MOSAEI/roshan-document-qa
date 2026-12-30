@@ -83,5 +83,24 @@ class QuestionDetailView(generics.RetrieveAPIView):
         return Question.objects.filter(owner=self.request.user)
 
 
+class RatingView(generics.GenericAPIView):
+    permission_classes = [CanReadDocuments]
+
+    def get_queryset(self):
+        return Question.objects.filter(owner=self.request.user)
+
+    def post(self, request, pk):
+        obj = self.get_object()
+        rating = request.data.get("rating") if hasattr(request.data, "get") else None
+        if rating not in ("up", "down", "clear"):
+            raise ValidationError({"rating": "Use up, down or clear."})
+        obj.rating = "" if rating == "clear" else rating
+        obj.save(update_fields=["rating"])
+        if request.POST.get("return_to") == "workspace":
+            from django.shortcuts import redirect
+            return redirect("answer", pk=obj.pk)
+        return Response({"rating": obj.rating})
+
+
 class ServiceUnavailable(APIException):
     status_code = 503

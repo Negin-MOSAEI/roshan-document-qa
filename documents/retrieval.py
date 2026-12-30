@@ -76,6 +76,9 @@ def search(query, limit=4, *, mode='hybrid', document_id=None):
             )
         if shared and (common or shared >= max(2, 0.5 * len(query_grams))):
             fuzzy[i] = shared / math.sqrt(len(g) * len(query_grams))
+    # A sole lexical hit already ranks first regardless of the semantic score.
+    if n == 1 and (lexical or (mode != "bm25" and fuzzy)):
+        return rows[:limit]
     scores = Counter()
     rankings = [lexical, fuzzy]
     if mode == "bm25":

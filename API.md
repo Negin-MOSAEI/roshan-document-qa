@@ -58,3 +58,16 @@ The filter is applied before ranking and generation. It is request-only.
 Each new source includes a verbatim `quote` selected by numeric overlap and
 shared terms, plus the full `text` snapshot. Older records may lack a quote.
 This highlight is a reading aid, not a proof of factual entailment.
+
+### Feedback and timing
+
+POST `/api/questions/{id}/rating/` with JSON `{"rating":"up"}`,
+`{"rating":"down"}` or `{"rating":"clear"}`. Only the owner with document
+read permission can rate a saved answer. Success returns 200 with the new
+rating (empty string when cleared). Unknown values return 400, another
+user's question returns 404. Repeating a vote replaces it.
+
+Question responses include read-only `rating` and `response_ms` (null for
+older records). The latter times retrieval, generation or cache lookup and
+answer checks before storage. Document create/update requests return 400
+on duplicate extracted text, ignoring whitespace differences.

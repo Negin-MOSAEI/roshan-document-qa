@@ -5,7 +5,8 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
 from .ingestion import extract_docx
-from .models import Document, Question
+from .models import Document, Question, check_duplicate
+from .templatetags.answer_ui import highlighted_source
 from .qa import ModelUnavailable, respond
 
 
@@ -26,6 +27,9 @@ class DocumentForm(forms.ModelForm):
             data["content"] = extract_docx(data["file"])
         elif not data.get("content"):
             self.add_error("content", "Provide text or DOCX.")
+        content = data.get("content")
+        if content and (self.instance.pk is None or content != self.instance.content):
+            check_duplicate(content, self.instance.pk)
         return data
 
 
@@ -53,9 +57,10 @@ class QuestionForm(forms.ModelForm):
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):
     form = QuestionForm
-    list_display = ("question", "owner", "created_at")
+    list_display = ("question", "owner", "rating", "response_ms", "created_at")
+    list_filter = ("rating", "created_at")
     search_fields = ("question", "answer")
-    readonly_fields = ("display_answer", "evidence", "model_name", "created_at")
+    readonly_fields = ("display_answer", "evidence", "rating", "response_ms", "model_name", "created_at")
 
     def get_fields(self, request, obj=None):
         if obj is None:
@@ -79,7 +84,7 @@ class QuestionAdmin(admin.ModelAdmin):
         return format_html_join(
             "", '<section><strong><bdi>{}</bdi> · #{} / chunk {}</strong>'
             '<p dir="auto" style="white-space:pre-wrap">{}</p></section>',
-            ((s["title"], s["document_id"], s["chunk"], s.get("quote", s["text"])) for s in obj.sources),
+            ((s["title"], s["document_id"], s["chunk"], highlighted_source(s)) for s in obj.sources),
         )
 
     def get_queryset(self, request):
@@ -123,6 +128,7 @@ class DocumentAdmin(admin.ModelAdmin):
     list_per_page = 20
 
 
+admin.site.index_template = "documents/dashboard.html"
 admin.site.site_header = "Roshan Document Intelligence"
 admin.site.site_title = "Roshan Admin"
 admin.site.index_title = "Document Management"

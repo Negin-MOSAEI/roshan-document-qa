@@ -114,3 +114,27 @@ Compose allows 300 seconds of read inactivity for CPU inference (native default
 90 seconds). Connection timeout is 5 seconds. Override with OLLAMA_READ_TIMEOUT
 in seconds before starting Compose. On a 503, check the exception class and
 elapsed time printed by the test run and inspect docker compose logs --tail=50 ollama.
+
+For repeated questions, retrieval runs again before reusing a validated model
+response. Django's process-local cache holds results for up to ten minutes,
+keyed by model, exact question and ordered source snapshots in the shared
+corpus. The history is still written separately per user. A single lexical
+hit in a one-chunk corpus needs no semantic reranking. Ollama is asked to
+keep the model in memory for 20 minutes, subject to available memory.
+
+## Feedback and evidence
+
+Run migrations before using an existing database. The workspace supports
+copying answers and rating them. Select the same vote again to clear it.
+Expand the source for the highlighted quote. The quote is a line selected
+for relevance, not a guarantee of accuracy.
+
+The Admin home page reports document and question counts, mean processing
+time (including cache hits, excluding older untimed rows), and positive
+votes divided by all active votes. Superusers see all questions. Other
+staff with document and question read permissions see their own question
+metrics and the shared document count.
+
+Admin and REST document forms compare NFC-normalized text with collapsed
+whitespace, including DOCX extracts. Existing copies are retained. The check
+scans the corpus and does not guarantee uniqueness across simultaneous writes.

@@ -1,10 +1,12 @@
+import hashlib
 import json
 import logging
+import os
+import re
 import time
 
 import httpx
-import os
-import re
+from django.core.cache import cache
 
 from .retrieval import MAP, search, tokens
 
@@ -94,6 +96,24 @@ def ollama_client_options():
 
 
 def generate(question, passages, model):
+    # The prompt has no user context. Recheck retrieval before every lookup.
+    key_data = json.dumps([model, question, passages], sort_keys=True, ensure_ascii=False)
+    key = "qa:v1:" + hashlib.sha256(key_data.encode()).hexdigest()
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    data = invoke_model(question, passages, model)
+    ids = data["sources"]
+    answer = data["answer"]
+    if (isinstance(answer, str) and answer.strip() and isinstance(ids, list) and ids
+            and all(type(i) is int and 1 <= i <= len(passages) for i in ids)):
+        evidence = "\n".join(passages[i - 1]["text"] for i in ids)
+        if supported_quantity(question, answer, evidence):
+            cache.set(key, data, timeout=600)
+    return data
+
+
+def invoke_model(question, passages, model):
     from langchain_core.prompts import ChatPromptTemplate
     from langchain_ollama import ChatOllama
 
@@ -117,7 +137,7 @@ def generate(question, passages, model):
     }
     llm = ChatOllama(
         base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
-        model=model, format=schema, temperature=0, num_ctx=4096, num_predict=350,
+        model=model, keep_alive="20m", format=schema, temperature=0, num_ctx=4096, num_predict=350,
         client_kwargs=ollama_client_options(),
     )
     context = {i: p["text"] for i, p in enumerate(passages, 1)}
@@ -128,6 +148,13 @@ def generate(question, passages, model):
 
 
 def respond(question, *, document_id=None):
+    start = time.perf_counter()
+    result = answer_question(question, document_id=document_id)
+    result["response_ms"] = round((time.perf_counter() - start) * 1000)
+    return result
+
+
+def answer_question(question, *, document_id=None):
     passages = search(question, document_id=document_id)
     if not passages:
         return dict(answer=UNKNOWN, sources=[], model_name="")

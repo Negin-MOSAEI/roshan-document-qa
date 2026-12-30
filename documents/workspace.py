@@ -18,7 +18,7 @@ class AskForm(forms.Form):
         error_messages={"invalid_choice": "سند انتخابی در دسترس نیست."},
     )
     question = forms.CharField(max_length=500, widget=forms.Textarea(attrs={
-        "rows": 3, "dir": "auto", "placeholder": "مثلاً در هفته چند روز می‌توان از خانه کار کرد؟"
+        "rows": 3, "dir": "auto", "placeholder": "پرسشت را اینجا بنویس…"
     }), error_messages={"required": "متن پرسش را وارد کن."})
 
 

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Document, Question
+from .models import Document, Question, check_duplicate
 from .ingestion import extract_docx
 
 
@@ -15,6 +15,9 @@ class DocumentSerializer(serializers.ModelSerializer):
             attrs["content"] = extract_docx(upload)
         elif "content" not in attrs and not self.partial:
             raise serializers.ValidationError({"content": "Provide text or DOCX."})
+        content = attrs.get("content")
+        if content and (not self.instance or self.instance.content != content):
+            check_duplicate(content, self.instance.pk if self.instance else None)
         return attrs
 
     class Meta:
@@ -50,5 +53,5 @@ class QuestionSerializer(ScopeSerializer, serializers.ModelSerializer):
 
     class Meta:
         model = Question
-        fields = ["id", "document_id", "question", "answer", "sources", "model_name", "created_at"]
-        read_only_fields = ["id", "answer", "sources", "model_name", "created_at"]
+        fields = ["id", "document_id", "question", "answer", "sources", "model_name", "rating", "response_ms", "created_at"]
+        read_only_fields = ["id", "answer", "sources", "model_name", "rating", "response_ms", "created_at"]

@@ -1,70 +1,82 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>پرسش از اسناد | روشن</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f4f6f8;color:#142d40;font:15px/1.95 Tahoma,Arial,sans-serif}
-header{background:#112e40;color:white}
-nav,main{max-width:1120px;margin:auto;padding:20px;display:flex;align-items:center;gap:20px}
-nav strong{font-size:21px;margin-inline-end:auto}nav a{color:#c6ebea}
-a{color:#006e69;text-decoration:none}a:hover{text-decoration:underline}
-main{align-items:start;display:grid;grid-template-columns:minmax(0,1fr) 300px;padding-top:36px}
-section,aside{background:white;border:1px solid #dfe6ea;border-radius:16px;padding:26px;margin-bottom:20px;overflow-wrap:anywhere}
-h1,h2,p{margin:0 0 14px}h1{font-size:23px}h2{font-size:17px}
-input,textarea,select,button{font:inherit;border:1px solid #bdcdd5;border-radius:9px;padding:9px 13px;background:white;color:inherit;max-width:100%}
-textarea,input{width:100%;display:block;resize:vertical}
-textarea{margin:12px 0 16px}select{max-width:70%}
-button{color:white;background:#00736c;cursor:pointer;border:none;padding-inline:20px}
-button:disabled{opacity:.65;cursor:wait}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-small,summary,label{color:#526a78}summary{cursor:pointer}
-blockquote{margin:12px 0;padding:12px 16px;background:#edf8f5;border-inline-start:4px solid #07877b;white-space:pre-wrap}
-.record,article{display:block;border-top:1px solid #e1eaee;margin-top:14px;padding-top:14px}
-.record[aria-current]{font-weight:bold;color:#102f47}
-.answer{font-size:21px;color:#006e69;font-weight:bold}
-.text,.answer{white-space:pre-wrap}
-.errorlist{color:#a72529}
-aside form{display:flex;gap:6px}aside button{padding:7px 10px}
-@media(max-width:780px){main{grid-template-columns:1fr;padding:12px}nav{gap:12px;flex-wrap:wrap;font-size:13px}section,aside{padding:16px}nav strong{font-size:17px}}
-</style>
-<header><nav><small style="color:white">پیش‌نمایش آفلاین</small><strong>روشن ‌ / ‌ پرسش از اسناد</strong>
-<a>افزودن سند</a>
-<a>پنل مدیریت</a></nav></header>
-<main><div>
+<link rel="stylesheet" href="../documents/static/documents/workspace.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+<symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-1 10 2 5-3 10-2v14q-5-1-10 2-5-3-10-2zM12 7v14"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16q0 2 2 2h12q2 0 2-2V8zM14 2v6h6M8 12h8M8 16h5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M5 3h14q3 0 3 3v10q0 3-3 3H9l-6 3V6q0-3 2-3zM8 9h9M8 13h5"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></symbol>
+</svg>
+<aside>
+<a class="brand"><span><svg><use href="#book"/></svg></span>روشن</a>
+<a class="new"><svg><use href="#plus"/></svg>پرسش جدید</a>
+<details id="history" open>
+<summary>تاریخچه پرسش‌ها</summary>
+<fieldset disabled style="border:0;padding:0;min-width:0">
+<input name="q" value="" aria-label="جست‌وجو در سوابق" placeholder="جست‌وجو در تاریخچه" maxlength="100">
+<button aria-label="جست‌وجو"><svg><use href="#find"/></svg></button>
+</fieldset>
 
-<section><div class="row"><small>پرسش شماره 1</small><a>پرسش تازه</a></div>
-<h1 dir="auto">مرخصی سالانه چند روز است؟</h1>
-<p class="answer" dir="auto">۳۷ روز</p>
-<small>مدل ‌ <bdi>qwen2.5:1.5b</bdi></small>
+<a class="record" href="leave.html" aria-current="page">
+<svg><use href="#chat"/></svg><bdi>مرخصی سالانه چند روز است؟</bdi></a>
 
-<article><strong><bdi>آیین‌نامه آفتاب</bdi></strong> ‌ <small>سند 1 · بخش 1</small>
+<div class="row pages">
+
+</div>
+</details>
+<a class="admin">پنل مدیریت <svg><use href="#arrow"/></svg></a>
+</aside>
+<main>
+<header class="row"><strong>پرسش از اسناد · پیش‌نمایش آفلاین</strong>
+<a class="upload"><svg><use href="#plus"/></svg>افزودن سند</a></header>
+<div class="center">
+<div class="content">
+
+<section class="result">
+<small>پرسش شما</small><h1 dir="auto">مرخصی سالانه چند روز است؟</h1>
+<div class="response"><div class="row"><strong>پاسخ</strong>
+<small dir="ltr">qwen2.5:1.5b</small></div>
+<p class="answer" id="answer-text" dir="auto">37 روز</p>
+<div class="row tools">
+<fieldset disabled style="border:0;padding:0;min-width:0">
+<input type="hidden" name="return_to" value="workspace">
+<button name="rating" value="up" aria-pressed="false">👍 مفید</button>
+<button name="rating" value="down" aria-pressed="false">👎 مفید نبود</button>
+</fieldset>
+<button type="button" id="copy-answer">کپی پاسخ</button>
+<small>زمان پاسخ ‌ 3.63 ثانیه</small>
+</div>
+<small role="status" id="copy-status"></small>
+
+<article><div class="source"><svg><use href="#doc"/></svg><strong><bdi>آیین‌نامه آفتاب</bdi></strong><small>بخش 1</small></div>
 <blockquote dir="auto">مرخصی سالانه | ۳۷ روز</blockquote>
 <details><summary>متن کامل بخش در زمان پاسخ</summary><p class="text" dir="auto">آیین‌نامهٔ شرکت فرضی آفتاب
 ساعت کاری شرکت از ۹ صبح تا ۵ عصر است.
-مرخصی سالانه | ۳۷ روز
+<mark>مرخصی سالانه | ۳۷ روز</mark>
 دورکاری | ۲ روز در هفته</p></details></article>
 
-</section>
+</div></section>
 
-<section><h2>از سند چه می‌خواهی بدانی؟</h2>
 <fieldset disabled style="border:0;padding:0;min-width:0">
 
-<div class="row"><label for="id_document">محدوده جست‌وجو</label><select name="document" id="id_document">
+<label class="sr" for="id_question">پرسش</label><textarea name="question" cols="40" rows="3" dir="auto" placeholder="پرسشت را اینجا بنویس…" maxlength="500" required id="id_question">
+</textarea>
+<div class="row actions"><label class="picker" for="id_document"><svg><use href="#doc"/></svg><span class="sr">انتخاب سند</span><select name="document" id="id_document">
   <option value="" selected>همه اسناد</option>
 
   <option value="1">آیین‌نامه آفتاب</option>
 
-</select></div>
-<label for="id_question">پرسش</label><textarea name="question" cols="40" rows="3" dir="auto" placeholder="مثلاً در هفته چند روز می‌توان از خانه کار کرد؟" maxlength="500" required id="id_question">
-</textarea>
-<div class="row"><small role="status" id="status">حداکثر ۵۰۰ نویسه</small><button>دریافت پاسخ</button></div>
-</fieldset></section></div>
-<aside><h2>پرسش‌های من</h2>
-<fieldset disabled style="border:0;padding:0;min-width:0"><input name="q" value="" aria-label="جست‌وجو در سوابق" placeholder="جست‌وجو در سوابق" maxlength="100"><button>بگرد</button></fieldset>
-<a class="record" href="leave.html" aria-current="page"><bdi>مرخصی سالانه چند روز است؟</bdi></a>
+</select></label>
+<button class="submit">دریافت پاسخ <svg><use href="#arrow"/></svg></button></div>
+</fieldset>
+<p role="status" id="status"></p>
 
-<div class="row">
-</div></aside></main>
-</html>
+</div></div></main></body></html>

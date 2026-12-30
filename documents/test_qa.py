@@ -244,6 +244,7 @@ class RetrievalFallbackTests(APITestCase):
     def test_bad_encoder_keeps_lexical_results(self, encoder, available):
         from .retrieval import search
         doc = Document.objects.create(title="مرخصی", content="مرخصی سالانه")
+        Document.objects.create(title="other", content="unrelated")
         with self.assertLogs("documents.retrieval", level="WARNING"):
             hits = search("مرخصی")
         self.assertEqual([row["document_id"] for row in hits], [doc.pk])
@@ -268,3 +269,22 @@ class ModelFailureTests(APITestCase):
                 respond("private question")
         self.assertIn("ReadTimeout", log.output[0])
         self.assertNotIn("private", log.output[0])
+
+
+class LatencyTests(APITestCase):
+    @patch("documents.semantic.rank")
+    @patch("documents.semantic.available", return_value=True)
+    def test_single_lexical_hit_needs_no_encoder(self, available, rank):
+        from .retrieval import search
+        doc = Document.objects.create(title="نمونه", content="مرخصی سالانه")
+        self.assertEqual(search("مرخصی")[0]["document_id"], doc.pk)
+        rank.assert_not_called()
+
+    @patch("documents.qa.invoke_model")
+    def test_reuse_and_change(self, invoke):
+        from .qa import generate
+        invoke.side_effect = [{"answer": x, "sources": [1]} for x in ("۳ روز", "۴ روز")]
+        for text in ("۳ روز", "۳ روز", "۴ روز"):
+            data = generate("مدت", [{"text": text}], "test-cache")
+            self.assertEqual(data["answer"], text)
+        self.assertEqual(invoke.call_count, 2)
