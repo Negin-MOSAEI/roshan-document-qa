@@ -4,7 +4,7 @@ from django.http import HttpResponseRedirect
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
-from .ingestion import extract_docx
+from .ingestion import extract_docx, validate_document_text
 from .models import Document, Question, check_duplicate
 from .templatetags.answer_ui import highlighted_source
 from .qa import ModelUnavailable, respond
@@ -29,6 +29,7 @@ class DocumentForm(forms.ModelForm):
             self.add_error("content", "Provide text or DOCX.")
         content = data.get("content")
         if content and (self.instance.pk is None or content != self.instance.content):
+            validate_document_text(content)
             check_duplicate(content, self.instance.pk)
         return data
 

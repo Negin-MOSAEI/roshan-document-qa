@@ -33,6 +33,21 @@ CSRF_COOKIE_NAME = os.getenv("CSRF_COOKIE_NAME", "csrftoken")
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 
+# Keep dense vectors separate from answer caching. The default 300-entry
+# LocMemCache can evict every vector on repeated scans of a medium corpus.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "roshan-answers",
+    },
+    "embeddings": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "roshan-embeddings",
+        "OPTIONS": {"MAX_ENTRIES": 2048},
+    },
+}
+
+
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }

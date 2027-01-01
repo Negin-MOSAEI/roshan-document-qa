@@ -10,6 +10,7 @@ from .models import Document, Question
 from .serializers import DocumentSerializer, QuestionSerializer, ScopeSerializer
 from .qa import ModelUnavailable, respond
 from .retrieval import search
+from .readiness import check_dependencies
 
 
 @require_GET
@@ -18,6 +19,12 @@ def health_check(request):
         "status": "ok",
         "service": "Roshan Document QA"
     })
+
+
+@require_GET
+def readiness_check(request):
+    result = check_dependencies()
+    return JsonResponse(result, status=200 if result["status"] == "ready" else 503)
 
 
 class DocumentPermissions(DjangoModelPermissions):

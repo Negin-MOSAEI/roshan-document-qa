@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from .models import Document, Question, check_duplicate
-from .ingestion import extract_docx
+from .ingestion import extract_docx, validate_document_text
 
 
 class DocumentSerializer(serializers.ModelSerializer):
@@ -17,6 +17,7 @@ class DocumentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"content": "Provide text or DOCX."})
         content = attrs.get("content")
         if content and (not self.instance or self.instance.content != content):
+            validate_document_text(content)
             check_duplicate(content, self.instance.pk if self.instance else None)
         return attrs
 

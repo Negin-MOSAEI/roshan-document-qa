@@ -6,7 +6,8 @@ Anonymous document requests return 403. The superuser has all permissions.
 
 | Method | Path | Permission | Success |
 |---|---|---|---|
-| GET | health/ | public | 200 status and service |
+| GET | health/ | public | 200 status and service (liveness) |
+| GET | ready/ | public | 200 ready or 503 not ready |
 | GET | documents/ | view_document | 200 list |
 | POST | documents/ | add_document | 201 document |
 | GET | documents/{id}/ | view_document | 200 document |
@@ -29,6 +30,7 @@ curl -u admin "$base/questions/"
 
 For POST and PUT provide title (1–255 characters) and either content (text) or file
 (multipart DOCX, at most 5 MiB compressed, 20 MiB expanded, 1000 archive entries).
+Text input and extracted DOCX content are limited to 250,000 characters per document; oversized input returns 400, without truncation.
 PATCH accepts partial fields. Example JSON body:
 
 ```json
@@ -45,9 +47,9 @@ Example response shape (illustrative values):
 ```
 
 An empty sources list indicates insufficient evidence. An empty model_name
-means no candidate was found and the model was skipped.
+means no candidate was found or conflicting numeric table evidence was detected before generation, and the model was skipped.
 400 invalid fields, 403 forbidden, 404 unknown item or another user's question,
-405 unsupported method, 503 model unavailable or invalid response (no question saved).
+405 unsupported method, 503 model unavailable, busy, timed out or invalid response (no question saved). For a busy model, retry shortly; a process accepts one uncached inference at a time.
 
 ### Restrict retrieval to one document
 
@@ -71,3 +73,17 @@ Question responses include read-only `rating` and `response_ms` (null for
 older records). The latter times retrieval, generation or cache lookup and
 answer checks before storage. Document create/update requests return 400
 on duplicate extracted text, ignoring whitespace differences.
+
+
+### Readiness
+
+`GET /api/ready/` checks database access and the Ollama model registry, without
+calling inference. It does not expose connection details or exception messages.
+
+```json
+{"status":"ready","database":"ok","ollama":"ok","semantic":"files_present"}
+```
+
+Returns 503 when database or Ollama is unavailable or the configured model is
+missing. Semantic file absence reports `lexical_only` and does not prevent
+readiness; file presence does not guarantee that the encoder loads.

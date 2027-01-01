@@ -2,6 +2,16 @@ from zipfile import ZipFile, is_zipfile
 
 from django.core.exceptions import ValidationError
 
+# The demo retriever scans and chunks text on demand. Bound individual inputs
+# rather than silently truncating the document.
+MAX_TEXT_CHARS = 250_000
+
+
+def validate_document_text(text):
+    if len(text) > MAX_TEXT_CHARS:
+        raise ValidationError(f"Document text exceeds {MAX_TEXT_CHARS:,} characters.")
+    return text
+
 
 def extract_docx(upload):
     """Read body paragraphs and table rows in order. Never persist the upload."""
@@ -21,12 +31,23 @@ def extract_docx(upload):
                 raise ValueError
         upload.seek(0)
         lines = []
+        total_chars = 0
+
+        def append_line(line):
+            nonlocal total_chars
+            total_chars += len(line) + bool(lines)
+            if total_chars > MAX_TEXT_CHARS:
+                raise ValidationError(f"Document text exceeds {MAX_TEXT_CHARS:,} characters.")
+            lines.append(line)
+
         for block in Document(upload).iter_inner_content():
             if isinstance(block, Table):
                 for row in block.rows:
-                    lines.append(" | ".join(c.text.strip() for c in row.cells if c.text.strip()))
+                    append_line(" | ".join(c.text.strip() for c in row.cells if c.text.strip()))
             else:
-                lines.append(block.text)
+                append_line(block.text)
+    except ValidationError:
+        raise
     except Exception as exc:
         # ZIP, OPC and XML parsers raise different errors on malformed uploads.
         raise ValidationError("Invalid, encrypted or oversized Word document.") from exc

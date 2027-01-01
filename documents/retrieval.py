@@ -5,6 +5,7 @@ import os
 import re
 import unicodedata
 from collections import Counter
+from functools import lru_cache
 
 from . import semantic
 from .models import Document
@@ -44,32 +45,48 @@ def grams(words):
     return {w[i:i+3] for w in words for i in range(len(w)-2)}
 
 
+def _prepare(title, content):
+    """Prepare immutable-in-practice lexical statistics independent of the query."""
+    result = []
+    for passage in chunks(content):
+        counts = Counter(tokens(title + " " + passage))
+        result.append((passage, counts, frozenset(grams(counts)), counts.total()))
+    return tuple(result)
+
+
+# Bound retained document size and cache entries. The exact title and content
+# are the key, so edits (even bulk updates) never reuse stale statistics.
+_cached_prepare = lru_cache(maxsize=32)(_prepare)
+
+
+def prepare(title, content):
+    return (_cached_prepare if len(content) <= 50_000 else _prepare)(title, content)
+
+
 def search(query, limit=4, *, mode='hybrid', document_id=None):
     terms = set(tokens(query))
     if not terms:
         return []
     query_grams = grams(terms)
-    rows, counts, df = [], [], Counter()
+    rows, stats, df = [], [], Counter()
     documents = Document.objects.order_by("pk")
     if document_id is not None:
         documents = documents.filter(pk=document_id)
-    for doc in documents.iterator():
-        for number, passage in enumerate(chunks(doc.content), 1):
-            rows.append(dict(document_id=doc.pk, title=doc.title, chunk=number, text=passage))
-            count = Counter(tokens(doc.title + " " + passage))
-            counts.append(count)
+    for doc_id, title, content in documents.values_list("pk", "title", "content").iterator(chunk_size=20):
+        for number, (passage, count, trigrams, total) in enumerate(prepare(title, content), 1):
+            rows.append(dict(document_id=doc_id, title=title, chunk=number, text=passage))
+            stats.append((count, trigrams, total))
             df.update(count.keys())
     n = len(rows)
     if not n:
         return []
-    avg = max(1, sum(c.total() for c in counts) / n)
+    avg = max(1, sum(total for _, _, total in stats) / n)
     lexical, fuzzy = {}, {}
-    for i, count in enumerate(counts):
+    for i, (count, g, total) in enumerate(stats):
         common = terms.intersection(count)
-        g = grams(count)
-        shared = len(query_grams & g)
+        shared = len(query_grams & g) if mode != "bm25" else 0
         if common:
-            norm = 1.5 * (0.25 + 0.75 * count.total() / avg)
+            norm = 1.5 * (0.25 + 0.75 * total / avg)
             lexical[i] = sum(
                 math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5))
                 * count[t] * 2.5 / (count[t] + norm) for t in common
@@ -87,11 +104,11 @@ def search(query, limit=4, *, mode='hybrid', document_id=None):
         try:
             similarities = semantic.rank(query, rows)
         except semantic.EncoderUnavailable:
-            logging.getLogger(__name__).warning("E5 failed to load. Using lexical search.")
+            logging.getLogger(__name__).warning("E5 unavailable. Using lexical search.")
         else:
             # Reject weak purely semantic matches; calibrate on the target corpus.
             floor = float(os.getenv("E5_MIN_SCORE", "0.79"))
-            cutoff = max(floor, max(similarities.values()) - 0.035)
+            cutoff = max(floor, max(similarities.values(), default=-1.0) - 0.035)
             dense = {i: score for i, score in similarities.items() if score >= cutoff}
             rankings.append(dense)
     for ranking in rankings:

@@ -3,9 +3,12 @@ import hashlib
 import os
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 
 from django.conf import settings
-from django.core.cache import cache
+from django.core.cache import caches
+
+_ENCODER_LOCK = Lock()
 
 ROOT = Path(os.getenv("E5_DIR", settings.BASE_DIR / ".e5"))
 FILES = {
@@ -42,30 +45,41 @@ def embed(texts):
     import numpy as np
 
     try:
-        tokenizer, session = encoder()
+        with _ENCODER_LOCK:
+            tokenizer, session = encoder()
     except Exception as exc:
         # Tokenizers raises a plain Exception for invalid JSON.
         raise EncoderUnavailable("Cannot load E5. Run setup_search.") from exc
-    items = tokenizer.encode_batch(texts)
-    mask = np.array([item.attention_mask for item in items], dtype=np.int64)
-    inputs = {
-        "input_ids": np.array([item.ids for item in items], dtype=np.int64),
-        "attention_mask": mask,
-        "token_type_ids": np.zeros_like(mask),
-    }
-    hidden = session.run(None, {v.name: inputs[v.name] for v in session.get_inputs()})[0]
-    vectors = (hidden * mask[:, :, None]).sum(axis=1) / mask.sum(axis=1, keepdims=True)
-    return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-12)
+    try:
+        items = tokenizer.encode_batch(texts)
+        mask = np.array([item.attention_mask for item in items], dtype=np.int64)
+        inputs = {
+            "input_ids": np.array([item.ids for item in items], dtype=np.int64),
+            "attention_mask": mask,
+            "token_type_ids": np.zeros_like(mask),
+        }
+        hidden = session.run(None, {v.name: inputs[v.name] for v in session.get_inputs()})[0]
+        vectors = (hidden * mask[:, :, None]).sum(axis=1) / mask.sum(axis=1, keepdims=True)
+        return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-12)
+    except Exception as exc:
+        # A broken optional encoder must not take down lexical retrieval.
+        raise EncoderUnavailable("E5 inference failed.") from exc
 
 
 def rank(query, rows):
     """Reuse passage vectors by text hash. Changed and deleted text cannot match stale keys."""
-    q = embed(["query: " + query])[0]
+    cache = caches["embeddings"]
+    query_text = "query: " + query
+    query_key = "e5:v1:" + hashlib.sha256(query_text.encode()).hexdigest()
+    q = cache.get(query_key)
+    if q is None:
+        q = embed([query_text])[0]
+        cache.set(query_key, q, timeout=3600)
     scores = {}
     for start in range(0, len(rows), 8):
         batch = rows[start:start + 8]
         texts = ["passage: " + item["title"] + "\n" + item["text"] for item in batch]
-        keys = ["e5:" + hashlib.sha256(t.encode()).hexdigest() for t in texts]
+        keys = ["e5:v1:" + hashlib.sha256(t.encode()).hexdigest() for t in texts]
         vectors = cache.get_many(keys)
         missing = {k: t for k, t in zip(keys, texts) if k not in vectors}
         if missing:

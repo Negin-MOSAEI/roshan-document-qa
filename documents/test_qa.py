@@ -314,3 +314,20 @@ class SubjectTests(APITestCase):
         self.assertEqual(hits[0]["document_id"], doc.pk)
         self.assertGreater(hits[0]["chunk"], 1)
         self.assertIn("۸۴۶۳", hits[0]["text"])
+
+
+class MonetaryEvidenceTests(APITestCase):
+    def test_policy_article_is_not_an_amount(self):
+        from .qa import supported_quantity
+
+        evidence = "بازپرداخت هزینه سفر نیازمند رسید است. پرداخت فاکتور طبق ماده ۱۲۳ است."
+        self.assertFalse(supported_quantity("مبلغ بازپرداخت هزینه سفر چقدر است؟", "۱۲۳", evidence))
+        self.assertFalse(supported_quantity("مبلغ بازپرداخت هزینه سفر چقدر است؟", evidence, evidence))
+        self.assertFalse(supported_quantity("مبلغ بازپرداخت هزینه سفر چقدر است؟", "نیازمند رسید", evidence))
+
+    def test_real_amount_and_non_amount_questions(self):
+        from .qa import supported_quantity
+
+        evidence = "هزینه سفر ۵۰۰ تومان است. دریافت رسید الزامی است."
+        self.assertTrue(supported_quantity("هزینه سفر چقدر است؟", "۵۰۰ تومان", evidence))
+        self.assertTrue(supported_quantity("برای هزینه سفر چه مدرکی لازم است؟", "رسید", evidence))

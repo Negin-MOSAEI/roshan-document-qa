@@ -30,6 +30,9 @@ docker compose exec -T web python manage.py check
 docker compose exec -T web python manage.py migrate --check
 docker compose exec -T web python manage.py makemigrations --check --dry-run
 docker compose exec -T web python manage.py evaluate_search
+docker compose exec -T web python manage.py evaluate_qa
 docker compose exec -T -e RUN_LIVE_LLM=1 web python manage.py test
+fetch api/ready/
+printf '\n'
 fetch api/health/
 printf '\nDocker verification passed.\n'
